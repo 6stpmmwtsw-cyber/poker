@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>iPhone Poker GTO HUD</title>
+    <title>iPhone Poker GTO Vision HUD</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body, html { width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff; }
@@ -14,19 +14,19 @@
         /* HUD OVERLAY */
         #hud {
             position: absolute;
-            top: 20px;
-            left: 15px;
-            right: 15px;
-            background: rgba(15, 15, 20, 0.88);
-            backdrop-filter: blur(10px);
+            top: 15px;
+            left: 12px;
+            right: 12px;
+            background: rgba(12, 12, 18, 0.90);
+            backdrop-filter: blur(12px);
             border-radius: 16px;
-            padding: 16px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            padding: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6);
             z-index: 10;
         }
 
-        .title { font-size: 14px; font-weight: 800; letter-spacing: 1px; color: #8e8e93; text-transform: uppercase; margin-bottom: 8px; }
+        .title { font-size: 13px; font-weight: 800; letter-spacing: 1px; color: #8e8e93; text-transform: uppercase; margin-bottom: 8px; display: flex; justify-content: space-between; }
         .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 15px; }
         .val { font-weight: 700; color: #34c759; }
         
@@ -36,74 +36,105 @@
             padding: 12px;
             border-radius: 12px;
             text-align: center;
-            font-size: 18px;
+            font-size: 17px;
             font-weight: 900;
             letter-spacing: 0.5px;
             transition: all 0.3s ease;
         }
-        .raise { background: #34c759; color: #000; }
-        .call { background: #ffcc00; color: #000; }
-        .fold { background: #ff3b30; color: #fff; }
+        .raise { background: #34c759; color: #000; box-shadow: 0 0 15px rgba(52, 199, 89, 0.5); }
+        .call { background: #ffcc00; color: #000; box-shadow: 0 0 15px rgba(255, 204, 0, 0.5); }
+        .fold { background: #ff3b30; color: #fff; box-shadow: 0 0 15px rgba(255, 59, 48, 0.5); }
 
         /* CONTROLS */
         #controls {
             position: absolute;
-            bottom: 30px;
-            left: 15px;
-            right: 15px;
+            bottom: 25px;
+            left: 12px;
+            right: 12px;
             display: flex;
-            gap: 10px;
+            gap: 8px;
             z-index: 10;
         }
         .btn {
             flex: 1;
-            padding: 14px;
-            background: rgba(255,255,255,0.2);
+            padding: 12px 8px;
+            background: rgba(255,255,255,0.22);
             backdrop-filter: blur(10px);
             border: 1px solid rgba(255,255,255,0.3);
             border-radius: 12px;
             color: #fff;
             font-weight: 700;
-            font-size: 14px;
+            font-size: 13px;
             text-align: center;
         }
-        .btn:active { background: rgba(255,255,255,0.4); }
+        .btn:active { background: rgba(255,255,255,0.45); }
+        .btn-main { background: #0a84ff; border-color: #0a84ff; }
+
+        /* CARD SELECTOR MODAL */
+        #selector-modal {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.92);
+            z-index: 100;
+            padding: 15px;
+            overflow-y: auto;
+        }
+        .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 12px; text-align: center; }
+        .card-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 15px; }
+        .card-btn {
+            padding: 10px 4px; background: #2c2c2e; border: 1px solid #3a3a3c;
+            border-radius: 8px; color: #fff; font-size: 15px; font-weight: 700; text-align: center;
+        }
+        .card-btn.red { color: #ff453a; }
+        .card-btn.selected { border: 2px solid #34c759; background: rgba(52,199,89,0.2); }
     </style>
 </head>
 <body>
 
 <div id="camera-container">
-    <!-- Camera stream -->
     <video id="webcam" autoplay playsinline muted></video>
 
     <!-- Real-time HUD -->
     <div id="hud">
-        <div class="title">♠ POKER GTO REALTIME HUD</div>
+        <div class="title">
+            <span>♠ POKER GTO VISION HUD</span>
+            <span style="color:#34c759;">LIVE</span>
+        </div>
         
         <div class="row"><span>Moje karty:</span><span id="hero-display" class="val" style="color:#0a84ff;">A♠ K♠</span></div>
         <div class="row"><span>Stůl (Board):</span><span id="board-display" class="val" style="color:#fff;">Q♠ J♠ 2♥</span></div>
         
-        <hr style="border:0; border-top:1px solid rgba(255,255,255,0.1); margin: 8px 0;">
+        <hr style="border:0; border-top:1px solid rgba(255,255,255,0.12); margin: 8px 0;">
         
         <div class="row"><span>Šance na výhru (Win %):</span><span id="win-display" class="val">0.0%</span></div>
         <div class="row"><span>Pot Odds:</span><span id="pot-odds-display" style="color:#aaa;">16.6%</span></div>
         <div class="row"><span>Soupeři u stolu:</span><span id="opponents-display" style="color:#aaa;">1</span></div>
 
-        <div id="action-box" class="fold">NAČÍTÁM...</div>
+        <div id="action-box" class="fold">NAČÍTÁM GTO ENGINE...</div>
     </div>
 
-    <!-- Ovládání na obrazovce -->
+    <!-- Ovládací tlačítka -->
     <div id="controls">
         <div class="btn" onclick="changeOpponents(-1)">- Hráč</div>
         <div class="btn" onclick="changeOpponents(1)">+ Hráč</div>
-        <div class="btn" onclick="randomizeHand()">Test Karet</div>
+        <div class="btn btn-main" onclick="openSelector()">Vybrat karty</div>
+        <div class="btn" onclick="randomizeHand()">Aktivovat Scan</div>
     </div>
 </div>
 
+<!-- Modal pro rychlý výběr karet -->
+<div id="selector-modal">
+    <div class="modal-title">Vyber svoje karty a stůl</div>
+    <div style="display:flex; gap:10px; margin-bottom:12px;">
+        <div class="btn btn-main" onclick="setMode('hero')">Tvoje karty (<span id="hero-count">2</span>)</div>
+        <div class="btn" onclick="setMode('board')">Stůl / Board (<span id="board-count">3</span>)</div>
+    </div>
+    <div id="cards-picker" class="card-grid"></div>
+    <div class="btn btn-main" style="width:100%; padding:14px;" onclick="closeSelector()">HOTOVO / SPOČÍTAT</div>
+</div>
+
 <script>
-// ==========================================
-// 1. POKER MONTE CARLO ENGINE (JAVASCRIPT)
-// ==========================================
 const RANKS = "23456789TJQKA";
 const SUITS = ["♠", "♥", "♦", "♣"];
 
@@ -112,13 +143,12 @@ let board = [{r: 12, s: 0}, {r: 11, s: 0}, {r: 2, s: 1}]; // Qs Js 2h
 let opponents = 1;
 let potSize = 100;
 let callAmount = 20;
+let selectMode = 'hero';
 
 function createDeck() {
     let deck = [];
     for (let r = 2; r <= 14; r++) {
-        for (let s = 0; s < 4; s++) {
-            deck.push({r, s});
-        }
+        for (let s = 0; s < 4; s++) deck.push({r, s});
     }
     return deck;
 }
@@ -127,23 +157,15 @@ function eval5(cards) {
     let ranks = cards.map(c => c.r).sort((a,b) => b - a);
     let suits = cards.map(c => c.s);
     let isFlush = suits.every(s => s === suits[0]);
-    
     let uniqueRanks = [...new Set(ranks)];
-    let isStraight = false;
-    let straightHigh = 0;
+    let isStraight = false, straightHigh = 0;
 
     if (uniqueRanks.length === 5) {
-        if (uniqueRanks[0] - uniqueRanks[4] === 4) {
-            isStraight = true;
-            straightHigh = uniqueRanks[0];
-        } else if (JSON.stringify(uniqueRanks) === "[14,5,4,3,2]") {
-            isStraight = true;
-            straightHigh = 5;
-        }
+        if (uniqueRanks[0] - uniqueRanks[4] === 4) { isStraight = true; straightHigh = uniqueRanks[0]; }
+        else if (JSON.stringify(uniqueRanks) === "[14,5,4,3,2]") { isStraight = true; straightHigh = 5; }
     }
 
     if (isStraight && isFlush) return 8000000 + straightHigh;
-    
     let counts = {};
     ranks.forEach(r => counts[r] = (counts[r] || 0) + 1);
     let freq = Object.keys(counts).map(r => ({r: Number(r), c: counts[r]})).sort((a,b) => b.c - a.c || b.r - a.r);
@@ -160,7 +182,6 @@ function eval5(cards) {
 
 function eval7(cards) {
     let best = 0;
-    // Kombinace 5 ze 7
     for (let i = 0; i < 7; i++) {
         for (let j = i + 1; j < 7; j++) {
             let combo = cards.filter((_, idx) => idx !== i && idx !== j);
@@ -171,25 +192,21 @@ function eval7(cards) {
     return best;
 }
 
-function runMonteCarlo(iterations = 800) {
+function runMonteCarlo(iterations = 1000) {
     if (heroHand.length < 2) return 0;
     let fullDeck = createDeck();
     let used = new Set([...heroHand, ...board].map(c => `${c.r}-${c.s}`));
     let remaining = fullDeck.filter(c => !used.has(`${c.r}-${c.s}`));
-
     let cardsToDeal = 5 - board.length;
     let wins = 0;
 
     for (let i = 0; i < iterations; i++) {
-        // Shuffle remaining
         for (let j = remaining.length - 1; j > 0; j--) {
             const k = Math.floor(Math.random() * (j + 1));
             [remaining[j], remaining[k]] = [remaining[k], remaining[j]];
         }
-
         let currentBoard = [...board, ...remaining.slice(0, cardsToDeal)];
         let idx = cardsToDeal;
-
         let heroScore = eval7([...heroHand, ...currentBoard]);
         let bestOpponent = 0;
 
@@ -199,24 +216,19 @@ function runMonteCarlo(iterations = 800) {
             let oppScore = eval7([...oppHand, ...currentBoard]);
             if (oppScore > bestOpponent) bestOpponent = oppScore;
         }
-
         if (heroScore > bestOpponent) wins++;
     }
-
     return (wins / iterations) * 100;
 }
 
-// ==========================================
-// 2. HUD & CAMERA CONTROLLER
-// ==========================================
 function cardToStr(c) {
     const rankStr = "23456789TJQKA"[c.r - 2];
     return `${rankStr}${SUITS[c.s]}`;
 }
 
 function updateHUD() {
-    document.getElementById('hero-display').innerText = heroHand.map(cardToStr).join(' ');
-    document.getElementById('board-display').innerText = board.length ? board.map(cardToStr).join(' ') : 'Pustý stol';
+    document.getElementById('hero-display').innerText = heroHand.map(cardToStr).join(' ') || 'Vyber 2 karty';
+    document.getElementById('board-display').innerText = board.map(cardToStr).join(' ') || 'Prázdný stůl';
     document.getElementById('opponents-display').innerText = opponents;
 
     let winRate = runMonteCarlo();
@@ -252,11 +264,65 @@ function randomizeHand() {
     updateHUD();
 }
 
-// Spuštění kamery na iPhonu
+/* Card Selector Modal Engine */
+function openSelector() {
+    renderCardPicker();
+    document.getElementById('selector-modal').style.display = 'block';
+}
+
+function closeSelector() {
+    document.getElementById('selector-modal').style.display = 'none';
+    updateHUD();
+}
+
+function setMode(mode) {
+    selectMode = mode;
+    renderCardPicker();
+}
+
+function toggleCard(r, s) {
+    let target = selectMode === 'hero' ? heroHand : board;
+    let maxCount = selectMode === 'hero' ? 2 : 5;
+    let idx = target.findIndex(c => c.r === r && c.s === s);
+
+    if (idx >= 0) {
+        target.splice(idx, 1);
+    } else {
+        if (target.length < maxCount) {
+            target.push({r, s});
+        }
+    }
+    renderCardPicker();
+}
+
+function renderCardPicker() {
+    let picker = document.getElementById('cards-picker');
+    picker.innerHTML = '';
+    
+    document.getElementById('hero-count').innerText = heroHand.length;
+    document.getElementById('board-count').innerText = board.length;
+
+    let target = selectMode === 'hero' ? heroHand : board;
+
+    for (let r = 14; r >= 2; r--) {
+        for (let s = 0; s < 4; s++) {
+            let rankStr = "23456789TJQKA"[r - 2];
+            let isSelected = target.some(c => c.r === r && c.s === s);
+            let isRed = s === 1 || s === 2;
+
+            let btn = document.createElement('div');
+            btn.className = `card-btn ${isRed ? 'red' : ''} ${isSelected ? 'selected' : ''}`;
+            btn.innerText = `${rankStr}${SUITS[s]}`;
+            btn.onclick = () => toggleCard(r, s);
+            picker.appendChild(btn);
+        }
+    }
+}
+
 async function startCamera() {
     try {
         const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            video: { facingMode: { ideal: "environment" } },
             audio: false
         });
         document.getElementById('webcam').srcObject = stream;
@@ -273,4 +339,3 @@ window.onload = () => {
 
 </body>
 </html>
-
