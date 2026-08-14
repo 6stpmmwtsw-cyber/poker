@@ -1,1 +1,276 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>iPhone Poker GTO HUD</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #000; color: #fff; }
+        
+        #camera-container { position: relative; width: 100vw; height: 100vh; display: flex; justify-content: center; align-items: center; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        
+        /* HUD OVERLAY */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 15px;
+            right: 15px;
+            background: rgba(15, 15, 20, 0.88);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        .title { font-size: 14px; font-weight: 800; letter-spacing: 1px; color: #8e8e93; text-transform: uppercase; margin-bottom: 8px; }
+        .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 15px; }
+        .val { font-weight: 700; color: #34c759; }
+        
+        /* ACTION BOX */
+        #action-box {
+            margin-top: 10px;
+            padding: 12px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            transition: all 0.3s ease;
+        }
+        .raise { background: #34c759; color: #000; }
+        .call { background: #ffcc00; color: #000; }
+        .fold { background: #ff3b30; color: #fff; }
+
+        /* CONTROLS */
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+        .btn {
+            flex: 1;
+            padding: 14px;
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 12px;
+            color: #fff;
+            font-weight: 700;
+            font-size: 14px;
+            text-align: center;
+        }
+        .btn:active { background: rgba(255,255,255,0.4); }
+    </style>
+</head>
+<body>
+
+<div id="camera-container">
+    <!-- Camera stream -->
+    <video id="webcam" autoplay playsinline muted></video>
+
+    <!-- Real-time HUD -->
+    <div id="hud">
+        <div class="title">♠ POKER GTO REALTIME HUD</div>
+        
+        <div class="row"><span>Moje karty:</span><span id="hero-display" class="val" style="color:#0a84ff;">A♠ K♠</span></div>
+        <div class="row"><span>Stůl (Board):</span><span id="board-display" class="val" style="color:#fff;">Q♠ J♠ 2♥</span></div>
+        
+        <hr style="border:0; border-top:1px solid rgba(255,255,255,0.1); margin: 8px 0;">
+        
+        <div class="row"><span>Šance na výhru (Win %):</span><span id="win-display" class="val">0.0%</span></div>
+        <div class="row"><span>Pot Odds:</span><span id="pot-odds-display" style="color:#aaa;">16.6%</span></div>
+        <div class="row"><span>Soupeři u stolu:</span><span id="opponents-display" style="color:#aaa;">1</span></div>
+
+        <div id="action-box" class="fold">NAČÍTÁM...</div>
+    </div>
+
+    <!-- Ovládání na obrazovce -->
+    <div id="controls">
+        <div class="btn" onclick="changeOpponents(-1)">- Hráč</div>
+        <div class="btn" onclick="changeOpponents(1)">+ Hráč</div>
+        <div class="btn" onclick="randomizeHand()">Test Karet</div>
+    </div>
+</div>
+
+<script>
+// ==========================================
+// 1. POKER MONTE CARLO ENGINE (JAVASCRIPT)
+// ==========================================
+const RANKS = "23456789TJQKA";
+const SUITS = ["♠", "♥", "♦", "♣"];
+
+let heroHand = [{r: 14, s: 0}, {r: 13, s: 0}]; // As Ks
+let board = [{r: 12, s: 0}, {r: 11, s: 0}, {r: 2, s: 1}]; // Qs Js 2h
+let opponents = 1;
+let potSize = 100;
+let callAmount = 20;
+
+function createDeck() {
+    let deck = [];
+    for (let r = 2; r <= 14; r++) {
+        for (let s = 0; s < 4; s++) {
+            deck.push({r, s});
+        }
+    }
+    return deck;
+}
+
+function eval5(cards) {
+    let ranks = cards.map(c => c.r).sort((a,b) => b - a);
+    let suits = cards.map(c => c.s);
+    let isFlush = suits.every(s => s === suits[0]);
+    
+    let uniqueRanks = [...new Set(ranks)];
+    let isStraight = false;
+    let straightHigh = 0;
+
+    if (uniqueRanks.length === 5) {
+        if (uniqueRanks[0] - uniqueRanks[4] === 4) {
+            isStraight = true;
+            straightHigh = uniqueRanks[0];
+        } else if (JSON.stringify(uniqueRanks) === "[14,5,4,3,2]") {
+            isStraight = true;
+            straightHigh = 5;
+        }
+    }
+
+    if (isStraight && isFlush) return 8000000 + straightHigh;
+    
+    let counts = {};
+    ranks.forEach(r => counts[r] = (counts[r] || 0) + 1);
+    let freq = Object.keys(counts).map(r => ({r: Number(r), c: counts[r]})).sort((a,b) => b.c - a.c || b.r - a.r);
+
+    if (freq[0].c === 4) return 7000000 + freq[0].r;
+    if (freq[0].c === 3 && freq[1].c === 2) return 6000000 + freq[0].r;
+    if (isFlush) return 5000000 + ranks[0];
+    if (isStraight) return 4000000 + straightHigh;
+    if (freq[0].c === 3) return 3000000 + freq[0].r;
+    if (freq[0].c === 2 && freq[1].c === 2) return 2000000 + freq[0].r;
+    if (freq[0].c === 2) return 1000000 + freq[0].r;
+    return ranks[0];
+}
+
+function eval7(cards) {
+    let best = 0;
+    // Kombinace 5 ze 7
+    for (let i = 0; i < 7; i++) {
+        for (let j = i + 1; j < 7; j++) {
+            let combo = cards.filter((_, idx) => idx !== i && idx !== j);
+            let score = eval5(combo);
+            if (score > best) best = score;
+        }
+    }
+    return best;
+}
+
+function runMonteCarlo(iterations = 800) {
+    if (heroHand.length < 2) return 0;
+    let fullDeck = createDeck();
+    let used = new Set([...heroHand, ...board].map(c => `${c.r}-${c.s}`));
+    let remaining = fullDeck.filter(c => !used.has(`${c.r}-${c.s}`));
+
+    let cardsToDeal = 5 - board.length;
+    let wins = 0;
+
+    for (let i = 0; i < iterations; i++) {
+        // Shuffle remaining
+        for (let j = remaining.length - 1; j > 0; j--) {
+            const k = Math.floor(Math.random() * (j + 1));
+            [remaining[j], remaining[k]] = [remaining[k], remaining[j]];
+        }
+
+        let currentBoard = [...board, ...remaining.slice(0, cardsToDeal)];
+        let idx = cardsToDeal;
+
+        let heroScore = eval7([...heroHand, ...currentBoard]);
+        let bestOpponent = 0;
+
+        for (let o = 0; o < opponents; o++) {
+            let oppHand = remaining.slice(idx, idx + 2);
+            idx += 2;
+            let oppScore = eval7([...oppHand, ...currentBoard]);
+            if (oppScore > bestOpponent) bestOpponent = oppScore;
+        }
+
+        if (heroScore > bestOpponent) wins++;
+    }
+
+    return (wins / iterations) * 100;
+}
+
+// ==========================================
+// 2. HUD & CAMERA CONTROLLER
+// ==========================================
+function cardToStr(c) {
+    const rankStr = "23456789TJQKA"[c.r - 2];
+    return `${rankStr}${SUITS[c.s]}`;
+}
+
+function updateHUD() {
+    document.getElementById('hero-display').innerText = heroHand.map(cardToStr).join(' ');
+    document.getElementById('board-display').innerText = board.length ? board.map(cardToStr).join(' ') : 'Pustý stol';
+    document.getElementById('opponents-display').innerText = opponents;
+
+    let winRate = runMonteCarlo();
+    let potOdds = (callAmount / (potSize + callAmount)) * 100;
+    let ev = (winRate / 100 * (potSize + callAmount)) - callAmount;
+
+    document.getElementById('win-display').innerText = `${winRate.toFixed(1)}%`;
+    document.getElementById('pot-odds-display').innerText = `${potOdds.toFixed(1)}%`;
+
+    let actionBox = document.getElementById('action-box');
+    if (winRate > 68) {
+        actionBox.innerText = "RAISE / BET 🔥";
+        actionBox.className = "raise";
+    } else if (winRate > potOdds) {
+        actionBox.innerText = `CALL (+${ev.toFixed(0)}$ EV) 👍`;
+        actionBox.className = "call";
+    } else {
+        actionBox.innerText = "FOLD (Záporné EV) ❌";
+        actionBox.className = "fold";
+    }
+}
+
+function changeOpponents(val) {
+    opponents = Math.max(1, Math.min(9, opponents + val));
+    updateHUD();
+}
+
+function randomizeHand() {
+    let deck = createDeck();
+    deck.sort(() => Math.random() - 0.5);
+    heroHand = [deck[0], deck[1]];
+    board = [deck[2], deck[3], deck[4]];
+    updateHUD();
+}
+
+// Spuštění kamery na iPhonu
+async function startCamera() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+        });
+        document.getElementById('webcam').srcObject = stream;
+    } catch (err) {
+        alert("Povol přístup ke kameře v Safari!");
+    }
+}
+
+window.onload = () => {
+    startCamera();
+    updateHUD();
+};
+</script>
+
+</body>
+</html>
 
