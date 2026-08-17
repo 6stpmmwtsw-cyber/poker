@@ -3,108 +3,132 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Casino Hold 'Em HUD</title>
+  <title>Poker & Casino HUD Pro</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background-color: #0e131f; color: #ffffff; padding: 12px; display: flex; flex-direction: column; min-height: 100vh; }
-    .header { text-align: center; margin-bottom: 12px; }
-    .header h1 { font-size: 20px; color: #00e676; text-transform: uppercase; letter-spacing: 1px; }
+    body { background-color: #0d1117; color: #ffffff; padding: 12px; display: flex; flex-direction: column; min-height: 100vh; }
+    .header { text-align: center; margin-bottom: 10px; }
+    .header h1 { font-size: 18px; color: #00e676; text-transform: uppercase; letter-spacing: 1px; }
+
+    /* Mode Selector */
+    .mode-toggle { display: flex; background: #161b22; border-radius: 8px; padding: 3px; margin-bottom: 12px; border: 1px solid #30363d; }
+    .mode-btn { flex: 1; padding: 10px 4px; text-align: center; border: none; background: transparent; color: #8b949e; font-weight: bold; font-size: 13px; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+    .mode-btn.active { background: #00e676; color: #000; }
 
     /* Card Slots */
-    .section-title { font-size: 12px; color: #8a99ad; text-transform: uppercase; margin-bottom: 6px; font-weight: bold; text-align: center; }
+    .section-title { font-size: 11px; color: #8b949e; text-transform: uppercase; margin-bottom: 6px; font-weight: bold; text-align: center; letter-spacing: 0.5px; }
     .cards-container { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
-    .card-slot { width: 55px; height: 75px; background: #1a233a; border: 2px dashed #334466; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; cursor: pointer; }
-    .card-slot.filled { border: 2px solid #00e676; background: #253352; }
+    .card-slot { width: 52px; height: 70px; background: #161b22; border: 2px dashed #30363d; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; cursor: pointer; }
+    .card-slot.filled { border: 2px solid #00e676; background: #21262d; }
     .card-slot.red { color: #ff5252; }
     .card-slot.black { color: #ffffff; }
 
     /* Action Output */
-    .action-box { background: #1a233a; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 12px; border: 1px solid #2a3859; }
-    .action-title { font-size: 13px; color: #8a99ad; text-transform: uppercase; }
-    .action-value { font-size: 28px; font-weight: 900; margin: 6px 0; }
-    .action-desc { font-size: 13px; color: #d1d5db; }
+    .action-box { background: #161b22; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 12px; border: 1px solid #30363d; }
+    .action-title { font-size: 12px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; }
+    .action-value { font-size: 26px; font-weight: 900; margin: 6px 0; }
+    .action-desc { font-size: 13px; color: #c9d1d9; line-height: 1.4; }
 
-    /* Picker Grid */
-    .picker-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; padding: 16px; z-index: 100; }
+    /* Picker Overlay */
+    .picker-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #0d1117; display: none; flex-direction: column; padding: 12px; z-index: 100; overflow-y: auto; }
     .picker-overlay.open { display: flex; }
-    .picker-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .picker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; overflow-y: auto; flex: 1; }
-    .p-card { background: #1a233a; border-radius: 8px; height: 55px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; border: 1px solid #334466; }
+    .picker-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; background: #161b22; padding: 10px; border-radius: 8px; border: 1px solid #30363d; sticky: top; }
+    .picker-status { font-size: 14px; font-weight: bold; color: #00e676; }
+    .btn-close { background: #ff5252; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    
+    /* Suit Sections */
+    .suit-section { margin-bottom: 12px; background: #161b22; padding: 8px; border-radius: 8px; border: 1px solid #21262d; }
+    .suit-title { font-size: 12px; font-weight: bold; margin-bottom: 6px; padding-left: 4px; display: flex; align-items: center; gap: 6px; }
+    .suit-title.red { color: #ff5252; }
+    .suit-title.black { color: #8b949e; }
+    
+    .suit-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .p-card { background: #21262d; border-radius: 6px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: bold; border: 1px solid #30363d; cursor: pointer; }
     .p-card.red { color: #ff5252; }
     .p-card.black { color: #ffffff; }
-    .btn-close { background: #ff5252; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; }
-    .btn-reset { background: #334466; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: bold; width: 100%; margin-top: 8px; }
+    .p-card.disabled { opacity: 0.2; pointer-events: none; border-color: transparent; }
+
+    .btn-reset { background: #21262d; color: #ff5252; border: 1px solid #30363d; padding: 12px; border-radius: 8px; font-weight: bold; width: 100%; margin-top: auto; cursor: pointer; }
   </style>
 </head>
 <body>
 
   <div class="header">
-    <h1>Casino Hold 'Em HUD</h1>
+    <h1>Poker & Casino HUD</h1>
   </div>
 
-  <!-- Cards Section -->
-  <div class="section-title">Tvoje karty v ruce (2)</div>
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="mode-uth" onclick="setMode('uth')">Proti Dealerovi (Casino)</button>
+    <button class="mode-btn" id="mode-pvp" onclick="setMode('pvp')">Proti Hráčům (PvP)</button>
+  </div>
+
+  <div class="section-title">Moje karty v ruce (2)</div>
   <div class="cards-container">
     <div class="card-slot" id="slot-h1" onclick="openPicker('h1')">+</div>
     <div class="card-slot" id="slot-h2" onclick="openPicker('h2')">+</div>
   </div>
 
-  <div class="section-title">Flop od krupiérky (3)</div>
+  <div class="section-title">Stůl (Flop / Turn / River)</div>
   <div class="cards-container">
     <div class="card-slot" id="slot-b1" onclick="openPicker('b1')">+</div>
     <div class="card-slot" id="slot-b2" onclick="openPicker('b2')">+</div>
     <div class="card-slot" id="slot-b3" onclick="openPicker('b3')">+</div>
+    <div class="card-slot" id="slot-b4" onclick="openPicker('b4')">+</div>
+    <div class="card-slot" id="slot-b5" onclick="openPicker('b5')">+</div>
   </div>
 
-  <!-- Action Recommendation -->
   <div class="action-box">
-    <div class="action-title">Rozhodnutí pro sázku</div>
-    <div class="action-value" id="action-main" style="color: #8a99ad;">VYBER KARTY</div>
-    <div class="action-desc" id="action-detail">Zadej své 2 karty a 3 karty z flopu.</div>
+    <div class="action-title">Doporučený Tah</div>
+    <div class="action-value" id="action-main" style="color: #8b949e;">VYBER KARTY</div>
+    <div class="action-desc" id="action-detail">Klikni na první kartu pod 'Moje karty'.</div>
   </div>
 
-  <button class="btn-reset" onclick="resetCards()">Vynulovat karty</button>
+  <button class="btn-reset" onclick="resetCards()">Vynulovat Stůl</button>
 
   <!-- Card Picker Overlay -->
   <div class="picker-overlay" id="picker">
     <div class="picker-header">
-      <div style="font-weight:bold;">Vyber kartu</div>
+      <div class="picker-status" id="picker-status">Vyber 1. kartu do ruky</div>
       <button class="btn-close" onclick="closePicker()">Zavřít</button>
     </div>
-    <div class="picker-grid" id="picker-grid"></div>
+    <div id="picker-suits-container"></div>
   </div>
 
 <script>
-  let activeSlot = null;
-  const cards = { h1: null, h2: null, b1: null, b2: null, b3: null };
+  let currentMode = 'uth';
+  let activeSlot = 'h1';
+  const cards = { h1: null, h2: null, b1: null, b2: null, b3: null, b4: null, b5: null };
 
   const ranks = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
   const suits = [
-    { s: '♠', c: 'black' },
-    { s: '♥', c: 'red' },
-    { s: '♦', c: 'red' },
-    { s: '♣', c: 'black' }
+    { name: 'PIKY ♠', suit: '♠', class: 'black' },
+    { name: 'SRDCE ♥', suit: '♥', class: 'red' },
+    { name: 'KÁRY ♦', suit: '♦', class: 'red' },
+    { name: 'KŘÍŽE ♣', suit: '♣', class: 'black' }
   ];
+
+  const slotNames = {
+    h1: '1. kartu do ruky',
+    h2: '2. kartu do ruky',
+    b1: '1. kartu na stůl (Flop)',
+    b2: '2. kartu na stůl (Flop)',
+    b3: '3. kartu na stůl (Flop)',
+    b4: 'Turn karta',
+    b5: 'River karta'
+  };
+
+  const nextSlotMap = { h1: 'h2', h2: null, b1: 'b2', b2: 'b3', b3: null, b4: 'b5', b5: null };
+
+  function setMode(mode) {
+    currentMode = mode;
+    document.getElementById('mode-uth').classList.toggle('active', mode === 'uth');
+    document.getElementById('mode-pvp').classList.toggle('active', mode === 'pvp');
+    calculate();
+  }
 
   function openPicker(slotId) {
     activeSlot = slotId;
-    const grid = document.getElementById('picker-grid');
-    grid.innerHTML = '';
-    
-    suits.forEach(suit => {
-      ranks.forEach(rank => {
-        const cardVal = rank + suit.s;
-        const isUsed = Object.values(cards).includes(cardVal);
-        if(!isUsed) {
-          const div = document.createElement('div');
-          div.className = `p-card ${suit.c}`;
-          div.innerText = cardVal;
-          div.onclick = () => selectCard(cardVal);
-          grid.appendChild(div);
-        }
-      });
-    });
-    
+    renderPicker();
     document.getElementById('picker').classList.add('open');
   }
 
@@ -112,16 +136,58 @@
     document.getElementById('picker').classList.remove('open');
   }
 
+  function renderPicker() {
+    document.getElementById('picker-status').innerText = 'Vyber ' + (slotNames[activeSlot] || 'kartu');
+    const container = document.getElementById('picker-suits-container');
+    container.innerHTML = '';
+
+    suits.forEach(s => {
+      const section = document.createElement('div');
+      section.className = 'suit-section';
+
+      const title = document.createElement('div');
+      title.className = `suit-title ${s.class}`;
+      title.innerText = s.name;
+      section.appendChild(title);
+
+      const grid = document.createElement('div');
+      grid.className = 'suit-grid';
+
+      ranks.forEach(rank => {
+        const cardVal = rank + s.suit;
+        const isUsed = Object.values(cards).includes(cardVal);
+
+        const cardBtn = document.createElement('div');
+        cardBtn.className = `p-card ${s.class} ${isUsed ? 'disabled' : ''}`;
+        cardBtn.innerText = cardVal;
+        if (!isUsed) {
+          cardBtn.onclick = () => selectCard(cardVal);
+        }
+        grid.appendChild(cardBtn);
+      });
+
+      section.appendChild(grid);
+      container.appendChild(section);
+    });
+  }
+
   function selectCard(val) {
     cards[activeSlot] = val;
     updateSlotUI(activeSlot, val);
-    closePicker();
     calculate();
+
+    const next = nextSlotMap[activeSlot];
+    if (next && !cards[next]) {
+      activeSlot = next;
+      renderPicker();
+    } else {
+      closePicker();
+    }
   }
 
   function updateSlotUI(slotId, val) {
     const el = document.getElementById('slot-' + slotId);
-    if(val) {
+    if (val) {
       const isRed = val.includes('♥') || val.includes('♦');
       el.innerText = val;
       el.className = `card-slot filled ${isRed ? 'red' : 'black'}`;
@@ -140,11 +206,11 @@
   }
 
   function getRankVal(r) {
-    if(r === 'A') return 14;
-    if(r === 'K') return 13;
-    if(r === 'Q') return 12;
-    if(r === 'J') return 11;
-    if(r === '10') return 10;
+    if (r === 'A') return 14;
+    if (r === 'K') return 13;
+    if (r === 'Q') return 12;
+    if (r === 'J') return 11;
+    if (r === '10') return 10;
     return parseInt(r);
   }
 
@@ -152,21 +218,68 @@
     const mainEl = document.getElementById('action-main');
     const detailEl = document.getElementById('action-detail');
 
-    const holeSelected = cards.h1 && cards.h2;
-    const boardSelected = cards.b1 && cards.b2 && cards.b3;
-
-    if(!holeSelected || !boardSelected) {
+    if (!cards.h1 || !cards.h2) {
       mainEl.innerText = 'VYBER KARTY';
-      mainEl.style.color = '#8a99ad';
-      detailEl.innerText = 'Chybí zadat kompletní karty v ruce nebo na flopu.';
+      mainEl.style.color = '#8b949e';
+      detailEl.innerText = 'Zadej 2 karty do ruky pro okamžitý výpočet.';
       return;
     }
 
     const h1R = cards.h1.slice(0, -1), h1S = cards.h1.slice(-1);
     const h2R = cards.h2.slice(0, -1), h2S = cards.h2.slice(-1);
     const v1 = getRankVal(h1R), v2 = getRankVal(h2R);
+    const isPair = v1 === v2;
+    const isSuited = h1S === h2S;
+    const high = Math.max(v1, v2);
+    const low = Math.min(v1, v2);
 
-    const board = [cards.b1, cards.b2, cards.b3].map(c => ({
+    const board = [cards.b1, cards.b2, cards.b3, cards.b4, cards.b5].filter(Boolean);
+
+    // --- PRE-FLOP (POUZE 2 KARTY V RUCE) ---
+    if (board.length === 0) {
+      if (currentMode === 'uth') {
+        // Ultimate Texas Hold'em / Casino Pre-flop 4x Raise Range
+        let raise4x = false;
+        if (isPair && high >= 3) raise4x = true;
+        else if (high === 14) raise4x = true; // Any Ace
+        else if (high === 13 && (low >= 5 || isSuited)) raise4x = true; // K5o+, K2s+
+        else if (high === 12 && (low >= 8 || (isSuited && low >= 6))) raise4x = true; // Q8o+, Q6s+
+        else if (high === 11 && (low >= 10 || (isSuited && low >= 8))) raise4x = true; // JTo, J8s+
+
+        if (raise4x) {
+          mainEl.innerText = '4x RAISE';
+          mainEl.style.color = '#00e676';
+          detailEl.innerText = `Silná ruka (${h1R}${h2R}${isSuited ? 's' : ''}). Vsaď hned 4x Pre-Flop!`;
+        } else {
+          mainEl.innerText = 'CHECK';
+          mainEl.style.color = '#ffb74d';
+          detailEl.innerText = `Průměrná/slabší ruka (${h1R}${h2R}). Neveď 4x raise, počkej na Flop.`;
+        }
+      } else {
+        // PvP Poker Pre-flop Strategy
+        if (isPair && high >= 10) {
+          mainEl.innerText = 'PREMIUM / RAISE';
+          mainEl.style.color = '#00e676';
+          detailEl.innerText = `Vysoký pár (${h1R}${h2R}). Agresivní raise (3x BB).`;
+        } else if (isPair || (high === 14 && low >= 10) || (high === 13 && low >= 11 && isSuited)) {
+          mainEl.innerText = 'RAISE';
+          mainEl.style.color = '#00e676';
+          detailEl.innerText = `Silná ruka (${h1R}${h2R}${isSuited ? 's' : ''}). Standardní raise.`;
+        } else if (high >= 12 || isSuited) {
+          mainEl.innerText = 'CALL / LIMP';
+          mainEl.style.color = '#ffb74d';
+          detailEl.innerText = `Hratelná ruka (${h1R}${h2R}). Podívej se na Flop levně.`;
+        } else {
+          mainEl.innerText = 'FOLD';
+          mainEl.style.color = '#ff5252';
+          detailEl.innerText = `Slabá ruka (${h1R}${h2R}). Raději zahod.`;
+        }
+      }
+      return;
+    }
+
+    // --- POST-FLOP (S KARTAMI NA STOLE) ---
+    const boardParsed = board.map(c => ({
       rank: c.slice(0, -1),
       suit: c.slice(-1),
       val: getRankVal(c.slice(0, -1))
@@ -175,45 +288,34 @@
     const allCards = [
       { rank: h1R, suit: h1S, val: v1 },
       { rank: h2R, suit: h2S, val: v2 },
-      ...board
+      ...boardParsed
     ];
 
-    // Evaluace podle základní matematické strategie pro Casino Hold 'Em (Call ~82% případů)
-    let shouldCall = false;
-    let reason = '';
-
-    const hasPair = v1 === v2 || board.some(b => b.val === v1 || b.val === v2);
-    const hasHighCard = v1 >= 13 || v2 >= 13; // A nebo K v ruce
-    const maxBoardVal = Math.max(...board.map(b => b.val));
-    const isOvercard = v1 > maxBoardVal || v2 > maxBoardVal;
-
-    // Kontrola Flush draw (4 karty stejné barvy)
+    const hasBoardPair = isPair || boardParsed.some(b => b.val === v1 || b.val === v2);
     const suitCounts = {};
     allCards.forEach(c => suitCounts[c.suit] = (suitCounts[c.suit] || 0) + 1);
     const hasFlushDraw = Object.values(suitCounts).some(cnt => cnt >= 4);
 
-    if (hasPair) {
-      shouldCall = true;
-      reason = 'Máš pár na ruce nebo trefený s flopem.';
-    } else if (hasHighCard) {
-      shouldCall = true;
-      reason = 'Máš v ruce vysokou kartu (Eso nebo Král).';
-    } else if (isOvercard && (v1 >= 11 || v2 >= 11)) {
-      shouldCall = true;
-      reason = 'Máš v ruce vyšší kartu než je na flopu (Q/J).';
-    } else if (hasFlushDraw) {
-      shouldCall = true;
-      reason = 'Máš 4 karty do barvy (Flush Draw).';
-    }
-
-    if (shouldCall) {
-      mainEl.innerText = 'CALL (2x Ante)';
-      mainEl.style.color = '#00e676';
-      detailEl.innerText = reason + ' Doplať dvojnásobek Ante.';
+    if (currentMode === 'uth') {
+      if (hasBoardPair || hasFlushDraw || high === 14) {
+        mainEl.innerText = '2x RAISE / CALL';
+        mainEl.style.color = '#00e676';
+        detailEl.innerText = 'Máš pár, flush draw nebo Eso. Pokračuj ve hře!';
+      } else {
+        mainEl.innerText = 'CHECK / FOLD';
+        mainEl.style.color = '#ff5252';
+        detailEl.innerText = 'Nic ti netrefilo. Pokud jsi nedal pre-flop raise, bez sázky zahod.';
+      }
     } else {
-      mainEl.innerText = 'FOLD';
-      mainEl.style.color = '#ff5252';
-      detailEl.innerText = 'Slabá ruka bez naděje. Zahod karty a ušetři 2x Ante.';
+      if (hasBoardPair || hasFlushDraw) {
+        mainEl.innerText = 'BET / CALL';
+        mainEl.style.color = '#00e676';
+        detailEl.innerText = 'Trefil jsi stůl nebo silný draw. Hraj aktivně.';
+      } else {
+        mainEl.innerText = 'CHECK / FOLD';
+        mainEl.style.color = '#ff5252';
+        detailEl.innerText = 'Netrefeno. Počkej na check nebo zahod na sázku.';
+      }
     }
   }
 </script>
