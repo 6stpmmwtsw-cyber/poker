@@ -41,7 +41,7 @@
     /* Cards Display */
     .cards-row { display: flex; gap: 6px; justify-content: flex-start; margin-bottom: 8px; flex-wrap: wrap; }
     .card-slot { width: 48px; height: 68px; border: 2px dashed var(--border-color); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; font-size: 1rem; cursor: pointer; background: rgba(255,255,255,0.02); transition: 0.2s; }
-    .card-slot.active { border-color: var(--accent-blue); }
+    .card-slot.active { border-color: var(--accent-blue); background: rgba(59, 130, 246, 0.15); }
     .card-slot.filled { border-style: solid; background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
     .card-slot.red { color: #dc2626; }
 
@@ -59,7 +59,7 @@
     .stat-lbl { font-size: 0.7rem; color: var(--text-muted); }
 
     /* Interactive Card Selector Keyboard */
-    .card-picker-modal { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 2px solid var(--accent-blue); padding: 12px; z-index: 100; max-height: 50vh; overflow-y: auto; box-shadow: 0 -10px 25px rgba(0,0,0,0.8); }
+    .card-picker-modal { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 2px solid var(--accent-blue); padding: 12px; z-index: 100; max-height: 55vh; overflow-y: auto; box-shadow: 0 -10px 25px rgba(0,0,0,0.8); }
     .picker-suits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
     .picker-ranks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
     .p-btn { padding: 10px 0; background: var(--card-bg); border: 1px solid var(--border-color); color: white; font-weight: bold; border-radius: 6px; text-align: center; font-size: 0.9rem; }
@@ -175,14 +175,14 @@
   <!-- Interactive Card Picker Modal -->
   <div class="card-picker-modal" id="cardPickerModal">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <span style="font-weight:bold; color:var(--accent-blue);">Vyber Kartu</span>
-      <button class="btn-clear" onclick="closePicker()">Zavřít ✖</button>
+      <span style="font-weight:bold; color:var(--accent-blue);" id="pickerTitle">Vyber Kartu</span>
+      <button class="btn-clear" onclick="closePicker()">Hotovo / Zavřít ✖</button>
     </div>
     <div class="picker-suits">
-      <button class="p-btn" onclick="selectSuit('s')">♠️ Pik</button>
-      <button class="p-btn red" onclick="selectSuit('h')">♥️ Srdce</button>
-      <button class="p-btn red" onclick="selectSuit('d')">♦️ Káro</button>
-      <button class="p-btn" onclick="selectSuit('c')">♣️ Kříž</button>
+      <button class="p-btn active" id="suit-s" onclick="selectSuit('s')">♠️ Pik</button>
+      <button class="p-btn red" id="suit-h" onclick="selectSuit('h')">♥️ Srdce</button>
+      <button class="p-btn red" id="suit-d" onclick="selectSuit('d')">♦️ Káro</button>
+      <button class="p-btn" id="suit-c" onclick="selectSuit('c')">♣️ Kříž</button>
     </div>
     <div class="picker-ranks" id="ranksGrid">
       <!-- Generated via JS -->
@@ -190,13 +190,33 @@
   </div>
 
   <script>
-    let currentMode = 'pvp'; // 'pvp' or 'casino'
+    let currentMode = 'pvp';
     let selectedSlot = null;
     let currentSuit = 's';
 
     const cardsState = {
       h1: null, h2: null,
       b1: null, b2: null, b3: null, b4: null, b5: null
+    };
+
+    const slotNames = {
+      'h1': '1. karta v ruce',
+      'h2': '2. karta v ruce',
+      'b1': 'Flop - 1. karta',
+      'b2': 'Flop - 2. karta',
+      'b3': 'Flop - 3. karta',
+      'b4': 'Turn - 4. karta',
+      'b5': 'River - 5. karta'
+    };
+
+    const nextSlots = {
+      'h1': 'h2',
+      'h2': null,
+      'b1': 'b2',
+      'b2': 'b3',
+      'b3': 'b4',
+      'b4': 'b5',
+      'b5': null
     };
 
     const ranks = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
@@ -225,26 +245,49 @@
 
     function openPicker(slotId) {
       selectedSlot = slotId;
+      updatePickerTitle();
+      highlightActiveSlot();
       document.getElementById('cardPickerModal').style.display = 'block';
     }
 
     function closePicker() {
       document.getElementById('cardPickerModal').style.display = 'none';
       selectedSlot = null;
+      highlightActiveSlot();
+    }
+
+    function updatePickerTitle() {
+      const titleEl = document.getElementById('pickerTitle');
+      if (titleEl && selectedSlot) {
+        titleEl.innerText = 'Vyber: ' + (slotNames[selectedSlot] || '');
+      }
+    }
+
+    function highlightActiveSlot() {
+      Object.keys(cardsState).forEach(s => {
+        const el = document.getElementById('slot-' + s);
+        if (el) {
+          if (s === selectedSlot) {
+            el.classList.add('active');
+          } else {
+            el.classList.remove('active');
+          }
+        }
+      });
     }
 
     function selectSuit(suit) {
       currentSuit = suit;
-      const btns = document.querySelectorAll('.picker-suits .p-btn');
-      btns.forEach(b => b.classList.remove('active'));
-      event.target.classList.add('active');
+      ['s','h','d','c'].forEach(s => {
+        document.getElementById('suit-' + s).classList.toggle('active', s === suit);
+      });
     }
 
     function selectRank(rank) {
       if (!selectedSlot) return;
       const card = { rank: rank, suit: currentSuit, val: rankValues[rank] };
       
-      // Prevent duplicates
+      // Duplicity Check
       for (let k in cardsState) {
         if (cardsState[k] && cardsState[k].rank === card.rank && cardsState[k].suit === card.suit) {
           cardsState[k] = null;
@@ -254,7 +297,16 @@
 
       cardsState[selectedSlot] = card;
       updateSlotUI(selectedSlot);
-      closePicker();
+
+      // Auto Advance to Next Slot
+      const next = nextSlots[selectedSlot];
+      if (next) {
+        selectedSlot = next;
+        updatePickerTitle();
+        highlightActiveSlot();
+      } else {
+        closePicker();
+      }
       calculate();
     }
 
@@ -325,7 +377,6 @@
       const pos = document.getElementById('positionSelect').value;
       const action = document.getElementById('actionSelect').value;
 
-      // Pot Odds calculation
       let potOdds = 0;
       if (call > 0 && (pot + call) > 0) {
         potOdds = Math.round((call / (pot + call)) * 100);
@@ -333,10 +384,8 @@
       document.getElementById('statPotOdds').innerText = potOdds + ' %';
 
       if (board.length === 0) {
-        // PRE-FLOP LOGIC
         evalPreflopPvP(hole, pos, action, pot, call, potOdds);
       } else {
-        // POST-FLOP LOGIC
         evalPostflopPvP(hole, board, pot, call, potOdds);
       }
     }
@@ -349,19 +398,17 @@
       const highVal = Math.max(c1.val, c2.val);
       const lowVal = Math.min(c1.val, c2.val);
 
-      // Score basic preflop strength
       let score = highVal + lowVal + (isPair ? 15 : 0) + (isSuited ? 4 : 0);
-      
       let equity = Math.min(85, Math.max(15, Math.round(score * 2.2)));
       document.getElementById('statEquity').innerText = equity + ' %';
 
       let desc = '';
       
       if (action === '3bet') {
-        if (isPair && highVal >= 11) { // JJ+
+        if (isPair && highVal >= 11) {
           setAdvice('ALL-IN / RAISE', 'advice-raise');
           desc = 'Prémiová kombinace! Můžeš jít naplno (All-In).';
-        } else if (highVal === 14 && lowVal >= 13) { // AK
+        } else if (highVal === 14 && lowVal >= 13) {
           setAdvice('CALL / RAISE', 'advice-raise');
           desc = 'Velmi silná ruka, doporučujeme dorovnat nebo znova navýšit.';
         } else {
@@ -384,7 +431,6 @@
         return;
       }
 
-      // Unopened / Limp
       if (score >= 30) {
         const raiseVal = Math.max(call * 3, 6);
         setAdvice(`RAISE na ${raiseVal} Kč`, 'advice-raise');
@@ -414,7 +460,6 @@
       let outs = 0;
       let handName = 'Vysoká Karta';
 
-      // Check Flush Draw (4 same suits)
       const suitCounts = { s:0, h:0, d:0, c:0 };
       all.forEach(c => suitCounts[c.suit]++);
       let hasFlushDraw = false;
@@ -422,7 +467,6 @@
         if (suitCounts[s] === 4) { hasFlushDraw = true; outs += 9; }
       }
 
-      // Check Pairs / Made Hands
       const rankCounts = {};
       all.forEach(c => rankCounts[c.val] = (rankCounts[c.val] || 0) + 1);
       const counts = Object.values(rankCounts).sort((a,b) => b-a);
@@ -437,7 +481,6 @@
 
       if (hasFlushDraw) handName += ' + Flush Draw';
 
-      // Estimate Equity based on Outs
       if (outs > 0) {
         const boardRem = 5 - board.length;
         equity = Math.min(95, equity + (outs * (boardRem === 2 ? 4 : 2)));
@@ -485,7 +528,6 @@
       const highVal = Math.max(c1.val, c2.val);
       const isSuited = c1.suit === c2.suit;
 
-      // In Casino Hold'em, CALL preflop with ~82% of hands
       if (board.length === 0) {
         if (!isPair && highVal < 10 && !isSuited && Math.abs(c1.val - c2.val) > 3) {
           setAdvice('FOLD (Složit)', 'advice-fold');
@@ -501,7 +543,6 @@
       }
     }
 
-    // Init App
     initRanksGrid();
   </script>
 </body>
